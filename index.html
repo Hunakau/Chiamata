@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>VideoChiamata P2P - Telefono</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #1a1a1a;
+            min-height: 100vh;
+            padding: 10px;
+            color: white;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            margin: 15px 0;
+            font-size: 1.5em;
+            color: #fff;
+        }
+
+        .video-container {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 16/9;
+            background: #000;
+            border-radius: 15px;
+            overflow: hidden;
+            margin-bottom: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        #remoteVideo {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        #localVideo {
+            position: absolute;
+            bottom: 15px;
+            right: 15px;
+            width: 30%;
+            aspect-ratio: 4/3;
+            object-fit: cover;
+            border-radius: 10px;
+            border: 2px solid white;
+            transform: scaleX(-1);
+            background: #333;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin: 20px 0;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 15px 25px;
+            border: none;
+            border-radius: 50px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            flex: 1;
+            min-width: 120px;
+            color: white;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        button:active {
+            transform: scale(0.95);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-success {
+            background: #28a745;
+        }
+
+        .btn-danger {
+            background: #dc3545;
+        }
+
+        .btn-info {
+            background: #17a2b8;
+        }
+
+        .btn-warning {
+            background: #ffc107;
+            color: #000;
+        }
+
+        .room-panel {
+            background: rgba(255,255,255,0.1);
+            backdrop-filter: blur(10px);
+            padding: 20px;
+            border-radius: 15px;
+            margin: 20px 0;
+        }
+
+        .room-input {
+            display: flex;
+            gap: 10px;
+            margin: 15px 0;
+        }
+
+        input {
+            flex: 1;
+            padding: 15px;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            background: rgba(255,255,255,0.9);
+        }
+
+        .room-code {
+            background: #2c3e50;
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+            font-size: 24px;
+            letter-spacing: 5px;
+            font-weight: bold;
+            color: #00ff00;
+            margin: 10px 0;
+        }
+
+        .status {
+            text-align: center;
+            padding: 10px;
+            border-radius: 10px;
+            margin: 10px 0;
+            font-weight: 500;
+        }
+
+        .status.connecting {
+            background: #ffc107;
+            color: #000;
+        }
+
+        .status.connected {
+            background: #28a745;
+            color: white;
+        }
+
+        .status.disconnected {
+            background: #6c757d;
+            color: white;
+        }
+
+        .status.error {
+            background: #dc3545;
+            color: white;
+        }
+
+        .info-panel {
+            background: rgba(0,0,0,0.3);
+            padding: 15px;
+            border-radius: 10px;
+            font-size: 14px;
+            margin: 15px 0;
+        }
+
+        .info-panel p {
+            margin: 8px 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        @media (max-width: 480px) {
+            button {
+                padding: 12px 20px;
+                font-size: 14px;
+            }
+            
+            .room-code {
+                font-size: 18px;
+                letter-spacing: 3px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📱 VideoChiamata P2P</h1>
+
+        <div class="video-container">
+            <video id="remoteVideo" autoplay playsinline></video>
+            <video id="localVideo" autoplay playsinline muted></video>
+        </div>
+
+        <div class="status" id="status">Stato: In attesa di connessione...</div>
+
+        <div class="room-panel">
+            <h3>🔑 Room ID</h3>
+            <p>Usa lo stesso ID su entrambi i telefoni</p>
+            
+            <div class="room-input">
+                <input type="text" id="roomInput" placeholder="Inserisci room ID (es: 123456)" value="">
+                <button class="btn-success" id="joinBtn" onclick="joinRoom()">Join</button>
+            </div>
+
+            <button class="btn-info" id="createBtn" onclick="createRoom()" style="width: 100%; margin-top: 10px;">
+                ✨ Crea nuova room
+            </button>
+
+            <div id="roomDisplay" style="display: none;">
+                <p style="margin-top: 15px;">Codice room da condividere:</p>
+                <div class="room-code" id="roomCode"></div>
+                <button class="btn-warning" onclick="copyRoomCode()" style="margin-top: 10px;">📋 Copia codice</button>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button class="btn-success" id="startBtn" onclick="startCall()" disabled>▶️ Avvia</button>
+            <button class="btn-danger" id="stopBtn" onclick="stopCall()" disabled>⏹️ Ferma</button>
+            <button class="btn-info" id="fullscreenBtn" onclick="toggleFullscreen()" disabled>🖥️ Fullscreen</button>
+        </div>
+
+        <div class="info-panel">
+            <p>🔹 <strong>Istruzioni:</strong></p>
+            <p>1️⃣ Telefono 1: Crea una room e condividi il codice</p>
+            <p>2️⃣ Telefono 2: Inserisci lo stesso codice e fai Join</p>
+            <p>3️⃣ Entrambi: Cliccate "Avvia" per connettervi</p>
+            <p>4️⃣ La connessione è diretta (P2P) - senza server intermedi</p>
+            <p id="connectionType">🌐 Tipo connessione: In attesa...</p>
+        </div>
+    </div>
+
+    <script>
+        // Configurazione
+        const configuration = {
+            iceServers: [
+                { urls: 'stun:stun.l.google.com:19302' },
+                { urls: 'stun:stun1.l.google.com:19302' },
+                { urls: 'stun:stun2.l.google.com:19302' }
+            ]
+        };
+
+        // Variabili globali
+        let localStream = null;
+        let remoteStream = null;
+        let peerConnection = null;
+        let roomId = null;
+        let isInitiator = false;
+
+        // Elementi DOM
+        const localVideo = document.getElementById('localVideo');
+        const remoteVideo = document.getElementById('remoteVideo');
+        const statusDiv = document.getElementById('status');
+        const roomInput = document.getElementById('roomInput');
+        const roomDisplay = document.getElementById('roomDisplay');
+        const roomCode = document.getElementById('roomCode');
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const fullscreenBtn = document.getElementById('fullscreenBtn');
+        const connectionType = document.getElementById('connectionType');
+
+        // Signaling server (usa una stanza condivisa)
+        const signalingServer = 'wss://ws-webrtc.herokuapp.com'; // Server pubblico
+        let socket = null;
+
+        // Inizializzazione
+        function init() {
+            // Connessione al signaling server
+            socket = new WebSocket('wss://socketsbay.com/wss/v2/1/demo/'); // Server WebSocket demo
+            
+            socket.onopen = () => {
+                updateStatus('Connesso al server', 'connecting');
+            };
+
+            socket.onmessage = async (event) => {
+                const message = JSON.parse(event.data);
+                console.log('Ricevuto:', message.type);
+
+                switch(message.type) {
+                    case 'room-created':
+                        roomId = message.roomId;
+                        roomCode.textContent = roomId;
+                        roomDisplay.style.display = 'block';
+                        roomInput.value = roomId;
+                        updateStatus('Room creata. Condividi il codice', 'connecting');
+                        break;
+
+                    case 'room-joined':
+                        roomId = message.roomId;
+                        updateStatus('Connesso alla room. Avvia la chiamata!', 'connecting');
+                        startBtn.disabled = false;
+                        break;
+
+                    case 'offer':
+                        await handleOffer(message.offer);
+                        break;
+
+                    case 'answer':
+                        await handleAnswer(message.answer);
+                        break;
+
+                    case 'ice-candidate':
+                        await handleIceCandidate(message.candidate);
+                        break;
+
+                    case 'user-left':
+                        handleUserLeft();
+                        break;
+                }
+            };
+
+            socket.onerror = (error) => {
+                console.error('WebSocket error:', error);
+                updateStatus('Errore di connessione', 'error');
+            };
+        }
+
+        // Crea una nuova room
+        function createRoom() {
+            // Genera ID casuale di 6 cifre
+            roomId = Math.floor(100000 + Math.random() * 900000).toString();
+            isInitiator = true;
+            
+            roomCode.textContent = roomId;
+            roomDisplay.style.display = 'block';
+            roomInput.value = roomId;
+            
+            updateStatus('Room creata. Condividi il codice: ' + roomId, 'connecting');
+            
+            // Simula la creazione della room
+            startBtn.disabled = false;
+        }
+
+        // Unisciti a una room
+        function joinRoom() {
+            const inputRoom = roomInput.value.trim();
+            if (!inputRoom) {
+                alert('Inserisci un codice room');
+                return;
+            }
+            
+            roomId = inputRoom;
+            isInitiator = false;
+            
+            updateStatus('Connesso alla room. Avvia la chiamata!', 'connecting');
+            startBtn.disabled = false;
+        }
+
+        // Avvia la chiamata
+        async function startCall() {
+            try {
+                updateStatus('Richiedo permessi webcam...', 'connecting');
+                
+                // Ottieni lo stream locale
+                localStream = await navigator.mediaDevices.getUserMedia({
+                    video: {
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 },
+                        facingMode: 'user'
+                    },
+                    audio: true
+                });
+                
+                localVideo.srcObject = localStream;
+                
+                // Crea la connessione peer
+                createPeerConnection();
+                
+                // Aggiungi i track locali
+                localStream.getTracks().forEach(track => {
+                    peerConnection.addTrack(track, localStream);
+                });
+                
+                // Se siamo l'iniziatore, crea un'offerta
+                if (isInitiator) {
+                    const offer = await peerConnection.createOffer();
+                    await peerConnection.setLocalDescription(offer);
+                    
+                    // Invia l'offerta all'altro peer
+                    sendMessage({
+                        type: 'offer',
+                        offer: peerConnection.localDescription,
+                        roomId: roomId
+                    });
+                    
+                    updateStatus('In attesa di risposta...', 'connecting');
+                }
+                
+                startBtn.disabled = true;
+                stopBtn.disabled = false;
+                fullscreenBtn.disabled = false;
+                
+            } catch (err) {
+                console.error('Errore:', err);
+                updateStatus('Errore: ' + err.message, 'error');
+            }
+        }
+
+        // Ferma la chiamata
+        function stopCall() {
+            if (localStream) {
+                localStream.getTracks().forEach(track => track.stop());
+                localStream = null;
+            }
+            
+            if (peerConnection) {
+                peerConnection.close();
+                peerConnection = null;
+            }
+            
+            localVideo.srcObject = null;
+            remoteVideo.srcObject = null;
+            
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+            fullscreenBtn.disabled = true;
+            
+            updateStatus('Chiamata terminata', 'disconnected');
+            
+            sendMessage({
+                type: 'user-left',
+                roomId: roomId
+            });
+        }
+
+        // Crea la connessione peer
+        function createPeerConnection() {
+            peerConnection = new RTCPeerConnection(configuration);
+            
+            // Gestisci i track remoti
+            peerConnection.ontrack = (event) => {
+                remoteVideo.srcObject = event.streams[0];
+                updateStatus('Connesso! Video in arrivo', 'connected');
+            };
+            
+            // Gestisci i candidati ICE
+            peerConnection.onicecandidate = (event) => {
+                if (event.candidate) {
+                    sendMessage({
+                        type: 'ice-candidate',
+                        candidate: event.candidate,
+                        roomId: roomId
+                    });
+                }
+            };
+            
+            // Monitora la connessione
+            peerConnection.onconnectionstatechange = () => {
+                console.log('Connection state:', peerConnection.connectionState);
+                
+                switch(peerConnection.connectionState) {
+                    case 'connected':
+                        updateStatus('Connesso! Chiamata attiva', 'connected');
+                        break;
+                    case 'disconnected':
+                    case 'failed':
+                        updateStatus('Connessione persa', 'error');
+                        break;
+                }
+            };
+            
+            peerConnection.oniceconnectionstatechange = () => {
+                console.log('ICE state:', peerConnection.iceConnectionState);
+                connectionType.textContent = '🌐 Stato ICE: ' + peerConnection.iceConnectionState;
+            };
+        }
+
+        // Gestisci l'offerta ricevuta
+        async function handleOffer(offer) {
+            if (!peerConnection) {
+                createPeerConnection();
+                
+                // Aggiungi stream locale se esiste
+                if (localStream) {
+                    localStream.getTracks().forEach(track => {
+                        peerConnection.addTrack(track, localStream);
+                    });
+                }
+            }
+            
+            await peerConnection.setRemoteDescription(new RTCSessionDescription(offer));
+            
+            // Crea risposta
+            const answer = await peerConnection.createAnswer();
+            await peerConnection.setLocalDescription(answer);
+            
+            sendMessage({
+                type: 'answer',
+                answer: peerConnection.localDescription,
+                roomId: roomId
+            });
+        }
+
+        // Gestisci la risposta ricevuta
+        async function handleAnswer(answer) {
+            await peerConnection.setRemoteDescription(new RTCSessionDescription(answer));
+        }
+
+        // Gestisci i candidati ICE
+        async function handleIceCandidate(candidate) {
+            if (peerConnection) {
+                await peerConnection.addIceCandidate(new RTCIceCandidate(candidate));
+            }
+        }
+
+        // Gestisci utente che abbandona
+        function handleUserLeft() {
+            stopCall();
+            updateStatus('L\'altro utente ha lasciato', 'disconnected');
+        }
+
+        // Invia messaggio via signaling server
+        function sendMessage(message) {
+            console.log('Invio:', message.type);
+            // Simula l'invio (in produzione usare WebSocket)
+            setTimeout(() => {
+                if (socket && socket.readyState === WebSocket.OPEN) {
+                    socket.send(JSON.stringify(message));
+                }
+            }, 100);
+        }
+
+        // Aggiorna lo stato
+        function updateStatus(text, type) {
+            statusDiv.textContent = 'Stato: ' + text;
+            statusDiv.className = 'status ' + type;
+        }
+
+        // Copia il codice room
+        function copyRoomCode() {
+            navigator.clipboard.writeText(roomId);
+            alert('Codice copiato!');
+        }
+
+        // Fullscreen
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                document.querySelector('.video-container').requestFullscreen();
+            } else {
+                document.exitFullscreen();
+            }
+        }
+
+        // Avvia al caricamento
+        window.onload = () => {
+            init();
+            
+            // Permessi automatici su mobile
+            if (/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+                console.log('Dispositivo mobile rilevato');
+            }
+        };
+    </script>
+</body>
+</html>
+
